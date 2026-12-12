@@ -1,0 +1,43 @@
+# Gate in front of GitHub's hosted MCP server. The PAT stays here; clients only
+# hold MCP_AUTH_TOKEN (Authorization: Bearer <token>, or ?token=<token>).
+services:
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?MCP_AUTH_TOKEN is required}
+      GITHUB_PAT: ${GITHUB_PAT:?GITHUB_PAT is required}
+    expose: ["3000"]
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+
+configs:
+  caddyfile:
+    content: |
+      {
+        admin off
+        auto_https off
+      }
+      :3000 {
+        handle /health {
+          respond "ok" 200
+        }
+        @authorized {
+          path /mcp /mcp/
+          expression `{http.request.uri.query.token} == {env.MCP_AUTH_TOKEN} || {http.request.header.Authorization} == "Bearer " + {env.MCP_AUTH_TOKEN}`
+        }
+        handle @authorized {
+          uri query -token
+          rewrite * /mcp/
+          reverse_proxy https://api.githubcopilot.com {
+            header_up Host api.githubcopilot.com
+            header_up Authorization "Bearer {env.GITHUB_PAT}"
+            header_up X-MCP-Toolsets default,actions
+            flush_interval -1
+          }
+        }
+        handle {
+          respond "Unauthorized" 401
+        }
+      }
