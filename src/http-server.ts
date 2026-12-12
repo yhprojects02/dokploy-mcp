@@ -32,6 +32,12 @@ function neverResolve(): Promise<never> {
 }
 
 export async function main() {
+  // Fail closed: every tool runs with the server's DOKPLOY_API_KEY, so an
+  // HTTP endpoint without a token would hand the whole instance to anyone.
+  if (!MCP_AUTH_TOKEN) {
+    throw new Error("MCP_AUTH_TOKEN is required for the HTTP/SSE transport");
+  }
+
   const app = new Hono<{ Bindings: HttpBindings }>();
 
   const transports = {
@@ -205,14 +211,8 @@ export async function main() {
         legacy: `http://localhost:${PORT}/sse`,
         health: `http://localhost:${PORT}/health`,
       },
-      auth: MCP_AUTH_TOKEN ? "bearer token required" : "open (MCP_AUTH_TOKEN unset)",
+      auth: "bearer token required",
     });
-    if (!MCP_AUTH_TOKEN) {
-      logger.warn(
-        "MCP_AUTH_TOKEN is not set — MCP endpoints are open to anyone who can reach this port. " +
-          "Set MCP_AUTH_TOKEN or restrict access at the proxy layer before exposing publicly.",
-      );
-    }
   });
 }
 

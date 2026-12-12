@@ -8,17 +8,11 @@ import type { Context, MiddlewareHandler, Next } from "hono";
  *   - `Authorization: Bearer <token>` (preferred, RFC 6750-clean), or
  *   - `?token=<token>` query param
  *
- * The query-param path exists so this server works with MCP client UIs
- * that only accept a URL (Cowork's "Add custom connector" dialog, and
- * similar). The token is only visible to whoever already holds the URL,
- * and this process doesn't log request URLs — so the leakage vectors
- * RFC 6750 warns about (access logs, referer headers, browser history)
- * don't apply to this deployment shape. Prefer the header form when the
- * client supports it.
+ * The query-param path exists for MCP client UIs that only accept a URL.
+ * URLs can end up in proxy/CDN logs, so prefer the header where possible.
  *
- * When `token` is undefined or empty, the middleware is a no-op — this
- * preserves upstream Dokploy/mcp behavior so existing deployments aren't
- * locked out on upgrade.
+ * With an empty token the middleware is a no-op; `http-server.ts` refuses
+ * to start in that case.
  *
  * Comparisons use `timingSafeEqual` so a byte-by-byte early return
  * can't leak the token via response-time differences.
